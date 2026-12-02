@@ -15,7 +15,8 @@
     <!-- Fontes abertas servidas pelo próprio site (pasta fontes/) -->
     <link rel="preload" href="fontes/fraunces.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fontes/geist.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="estilo.css" />
+    <!-- ?v=dev vira a versão do commit na publicação (o navegador busca os arquivos novos) -->
+    <link rel="stylesheet" href="estilo.css?v=dev" />
 </head>
 <body>
     <div class="faixa"><b class="faixa-prototipo">Protótipo <span>✦</span> </b><b class="faixa-aovivo">Pedido pelo WhatsApp <span>✦</span> </b>Retirada na loja <span>✦</span> Uber ou 99 <span>✦</span> Pix</div>
@@ -89,8 +90,8 @@
     <div class="selo-prototipo">Protótipo · nada é gravado</div>
 
     <!-- carregar.js busca os produtos (API da loja ou dados.js) e liga o app.js -->
-    <script src="busca.js"></script>
-    <script src="app.js"></script>
-    <script src="carregar.js"></script>
+    <script src="busca.js?v=dev"></script>
+    <script src="app.js?v=dev"></script>
+    <script src="carregar.js?v=dev"></script>
 </body>
 </html>
