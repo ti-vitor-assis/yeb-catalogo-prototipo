@@ -400,3 +400,13 @@ img { display: block; max-width: 100%; }
 .situacao { justify-self: start; padding: 2px 10px; border-radius: 999px; background: var(--roxo-claro); color: var(--escolhido) !important; font-weight: 600; font-size: 12px !important; }
 .situacao.cancelado { background: var(--perigo-claro); color: var(--perigo) !important; }
 .situacao.concluido { background: var(--salvia); }
+
+/* Janelinha Entrar, presa ao botão da conta */
+.topo-direita { position: relative; }
+.pop-entrar { position: absolute; top: calc(100% + 12px); right: 0; z-index: 40; width: min(330px, calc(100vw - 24px)); padding: 18px 18px 14px; background: var(--papel); border: 1px solid var(--linha); border-radius: 18px; box-shadow: 0 18px 44px rgba(42, 24, 64, .16); transform-origin: top right; animation: pop-entrar 180ms var(--ease-out); }
+.pop-entrar::before { content: ""; position: absolute; top: -7px; right: 16px; width: 12px; height: 12px; background: var(--papel); border-left: 1px solid var(--linha); border-top: 1px solid var(--linha); transform: rotate(45deg); }
+.pop-titulo { margin: 0 0 12px; font-family: var(--serifa); font-weight: 600; font-size: 22px; }
+.pop-entrar .campo { margin-bottom: 12px; }
+.pop-entrar .nota { margin-top: 10px; font-size: 12px; line-height: 1.45; }
+@keyframes pop-entrar { from { opacity: 0; transform: scale(.96) translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pop-entrar { animation: none; } }

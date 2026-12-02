@@ -422,7 +422,7 @@ function telaFinalizar() {
                     <div class="campo"><label for="whats">WhatsApp</label><input id="whats" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" value="${esc(eu.tipo === "cliente" ? mascaraWhats(eu.whatsapp.slice(2)) : dados.whats || "")}" ${eu.tipo === "cliente" ? "readonly" : ""} /></div>
                     ${AO_VIVO ? `<div class="campo"><label for="email">E-mail (opcional, recebe a cópia do pedido)</label><input id="email" type="email" autocomplete="email" value="${esc(dados.email || (eu.tipo === "cliente" ? eu.email : ""))}" /></div>` : ""}
                     ${AO_VIVO && !eu.logado ? `<div class="campo"><label for="senhaNova">Crie uma senha para acompanhar seus pedidos (opcional)</label><input id="senhaNova" type="password" autocomplete="new-password" placeholder="8 caracteres ou mais" /></div>
-                    <p class="nota">Já tem conta? <a href="#/entrar" data-entrar-finalizar>Entrar</a></p>` : ""}
+                    <p class="nota">Já tem conta? <a href="#/entrar" data-entrar>Entrar</a></p>` : ""}
                     <div class="isca" aria-hidden="true"><label for="site">Site</label><input id="site" tabindex="-1" autocomplete="off" /></div>
                 </div>
                 <div class="etapa-form"><h2><span>02</span> Entrega</h2>
@@ -476,7 +476,7 @@ function telaFinalizar() {
             enviarPedido(itens, cliente, { email: $("email") ? $("email").value.trim() : "", senha, site: $("site").value }, (texto, precisaEntrar) => {
                 botao.disabled = false;
                 erro(texto);
-                if (precisaEntrar) $("erroForm").insertAdjacentHTML("beforeend", ' <a href="#/entrar" data-entrar-finalizar>Entrar</a>');
+                if (precisaEntrar) $("erroForm").insertAdjacentHTML("beforeend", ' <a href="#/entrar" data-entrar>Entrar</a>');
             });
         });
     }
@@ -576,7 +576,6 @@ async function apiCatalogo(metodo, caminho, corpo) {
 function atualizarCabecalho() {
     const conta = $("btnConta");
     conta.hidden = !AO_VIVO;
-    conta.href = eu.logado ? "#/conta" : "#/entrar";
     conta.setAttribute("aria-label", eu.logado ? `Minha conta (${eu.nome})` : "Entrar");
     conta.classList.toggle("logado", !!eu.logado);
     $("btnAdmin").hidden = !(eu.logado && eu.areaAdministrativa);
@@ -588,46 +587,67 @@ async function irParaAreaAdministrativa() {
         const { ir } = await apiCatalogo("POST", "/area-administrativa");
         location.href = ir;
     } catch (erro) {
-        if (erro.status === 401) { eu = { logado: false }; atualizarCabecalho(); location.hash = "#/entrar"; }
+        if (erro.status === 401) { eu = { logado: false }; atualizarCabecalho(); abrirEntrar(); return; }
         alert(erro.message);
     }
 }
 
-function telaEntrar() {
+// ---------- Entrar: janelinha junto ao botão da conta (a pessoa continua na mesma tela) ----------
+function abrirEntrar() {
     if (eu.logado) { location.hash = "#/conta"; return; }
-    conteudo.innerHTML = `<div class="pagina pagina-estreita"><span class="sobretitulo">Sua conta</span><h1 class="pagina-titulo">Entrar</h1>
-        <form id="formEntrar" novalidate>
-            <div class="campo"><label for="identificador">WhatsApp, e-mail ou usuário da loja</label><input id="identificador" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="(11) 99999-9999 ou seu usuário" /></div>
-            <div class="campo"><label for="senhaEntrar">Senha</label><input id="senhaEntrar" type="password" autocomplete="current-password" /></div>
-            <p id="erroEntrar" class="erro" hidden></p>
-            <button type="submit" class="botao largo">Entrar</button>
-        </form>
-        <p class="nota">Clientes: a conta é criada quando você finaliza a primeira compra. Esqueceu a senha? Fale com a loja pelo WhatsApp.<br>Equipe da loja: use o mesmo usuário e senha do sistema.</p>
-    </div>`;
+    $("popEntrar").hidden = false;
+    $("erroEntrar").hidden = true;
+    $("btnConta").setAttribute("aria-expanded", "true");
     $("identificador").focus();
-    $("formEntrar").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const botao = e.target.querySelector("button");
-        botao.disabled = true;
-        $("erroEntrar").hidden = true;
-        try {
-            eu = await apiCatalogo("POST", "/entrar", { identificador: $("identificador").value, senha: $("senhaEntrar").value });
-            atualizarCabecalho();
-            const voltar = sessionStorage.getItem("yb.voltar") || (eu.tipo === "cliente" ? "#/conta" : "#/");
-            sessionStorage.removeItem("yb.voltar");
-            location.hash = voltar;
-        } catch (erro) {
-            $("erroEntrar").textContent = erro.message;
-            $("erroEntrar").hidden = false;
-            $("senhaEntrar").select();
-        } finally {
-            botao.disabled = false;
-        }
-    });
 }
+function fecharEntrar() {
+    if ($("popEntrar").hidden) return;
+    $("popEntrar").hidden = true;
+    $("btnConta").setAttribute("aria-expanded", "false");
+}
+$("btnConta").addEventListener("click", () => {
+    if (eu.logado) location.hash = "#/conta";
+    else if ($("popEntrar").hidden) abrirEntrar();
+    else fecharEntrar();
+});
+// Fecha ao tocar fora ou com Esc
+document.addEventListener("click", (e) => {
+    if (!e.target.closest("#popEntrar, #btnConta, [data-entrar]")) fecharEntrar();
+});
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("popEntrar").hidden) { fecharEntrar(); $("btnConta").focus(); }
+});
+// Links "Entrar" no meio das telas (finalizar, pedido) abrem a mesma janelinha
+document.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-entrar]")) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    abrirEntrar();
+});
+$("formEntrar").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const botao = e.target.querySelector("button[type=submit]");
+    botao.disabled = true;
+    $("erroEntrar").hidden = true;
+    try {
+        eu = await apiCatalogo("POST", "/entrar", { identificador: $("identificador").value, senha: $("senhaEntrar").value });
+        $("senhaEntrar").value = "";
+        fecharEntrar();
+        atualizarCabecalho();
+        // Continua onde estava, já com os dados da conta (ex.: o finalizar vem preenchido)
+        if (location.hash === "#/entrar") location.hash = "#/";
+        else rota();
+    } catch (erro) {
+        $("erroEntrar").textContent = erro.message;
+        $("erroEntrar").hidden = false;
+        $("senhaEntrar").select();
+    } finally {
+        botao.disabled = false;
+    }
+});
 
 async function telaConta() {
-    if (!eu.logado) { location.hash = "#/entrar"; return; }
+    if (!eu.logado) { location.hash = "#/"; abrirEntrar(); return; }
     if (eu.tipo === "equipe") {
         conteudo.innerHTML = `<div class="pagina pagina-estreita"><span class="sobretitulo">Equipe da loja</span><h1 class="pagina-titulo">Olá, ${esc(eu.nome)}</h1>
             <p>Você está navegando na loja com o seu usuário da equipe.</p>
@@ -698,6 +718,7 @@ function ligarSair() {
     conteudo.querySelectorAll("[data-sair]").forEach((b) => b.addEventListener("click", async () => {
         try { await apiCatalogo("POST", "/sair"); } catch { /* já saiu */ }
         eu = { logado: false };
+        $("identificador").value = ""; // aparelho compartilhado: não deixa o login à vista
         atualizarCabecalho();
         location.hash = "#/";
     }));
@@ -753,12 +774,10 @@ async function telaPedidoGravado(numero, codigo) {
             <a class="botao botao-claro largo" href="${eu.logado ? "#/conta" : "#/"}">${eu.logado ? "Meus pedidos" : "Voltar ao início"}</a>
         </section>`;
     } catch (erro) {
-        conteudo.innerHTML = `<div class="vazio"><h2>Pedido não encontrado</h2><p>Confira o link ou entre na sua conta.</p><a class="link-seta" href="#/entrar">Entrar</a></div>`;
+        conteudo.innerHTML = `<div class="vazio"><h2>Pedido não encontrado</h2><p>Confira o link ou entre na sua conta.</p><a class="link-seta" href="#/entrar" data-entrar>Entrar</a></div>`;
     }
 }
 
-// "Entrar" a partir do finalizar: depois do login, volta para o finalizar
-document.addEventListener("click", (e) => { if (e.target.closest("[data-entrar-finalizar]")) sessionStorage.setItem("yb.voltar", "#/finalizar"); });
 
 // ---------- Gavetas, menu e busca ----------
 function abrirGaveta(id) { $(id).hidden = false; document.body.style.overflow = "hidden"; }
@@ -790,7 +809,7 @@ function rota() {
     else if (h === "/sacola") telaSacola();
     else if (h === "/finalizar") telaFinalizar();
     else if (h === "/pedido") telaPedido();
-    else if (AO_VIVO && h === "/entrar") telaEntrar();
+    else if (AO_VIVO && h === "/entrar") { telaInicio(); abrirEntrar(); }
     else if (AO_VIVO && h === "/conta") telaConta();
     else if (AO_VIVO && /^\/pedido\/C-\d+\/[\w-]+$/.test(h)) { const [, , numero, codigo] = h.split("/"); telaPedidoGravado(numero, codigo); }
     else telaNaoEncontrada();

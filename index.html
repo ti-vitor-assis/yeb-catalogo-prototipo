@@ -43,13 +43,24 @@
                 <button type="button" class="icone-botao" id="btnBusca" aria-label="Buscar">
                     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
                 </button>
-                <a href="#/entrar" class="icone-botao" id="btnConta" aria-label="Entrar" hidden>
-                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/></svg>
-                </a>
                 <a href="#/sacola" class="icone-botao" aria-label="Sacola">
                     <svg viewBox="0 0 24 24"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
                     <span id="contadorSacola" class="contador" hidden>0</span>
                 </a>
+                <button type="button" class="icone-botao" id="btnConta" aria-label="Entrar" aria-haspopup="dialog" aria-expanded="false" aria-controls="popEntrar" hidden>
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/></svg>
+                </button>
+                <!-- Entrar: janelinha junto ao botão (cliente ou equipe; quem decide é o servidor) -->
+                <div id="popEntrar" class="pop-entrar" role="dialog" aria-label="Entrar" hidden>
+                    <form id="formEntrar" novalidate>
+                        <p class="pop-titulo">Entrar</p>
+                        <div class="campo"><label for="identificador">WhatsApp, e-mail ou usuário da loja</label><input id="identificador" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="(11) 99999-9999 ou seu usuário" /></div>
+                        <div class="campo"><label for="senhaEntrar">Senha</label><input id="senhaEntrar" type="password" autocomplete="current-password" /></div>
+                        <p id="erroEntrar" class="erro" hidden></p>
+                        <button type="submit" class="botao largo">Entrar</button>
+                        <p class="nota">Clientes: a conta é criada na primeira compra. Esqueceu a senha? Fale com a loja.<br>Equipe: o mesmo usuário e senha do sistema.</p>
+                    </form>
+                </div>
             </div>
         </div>
         <form id="formBusca" class="painel-busca" role="search" hidden>
