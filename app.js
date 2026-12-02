@@ -597,12 +597,12 @@ function telaEntrar() {
     if (eu.logado) { location.hash = "#/conta"; return; }
     conteudo.innerHTML = `<div class="pagina pagina-estreita"><span class="sobretitulo">Sua conta</span><h1 class="pagina-titulo">Entrar</h1>
         <form id="formEntrar" novalidate>
-            <div class="campo"><label for="identificador">WhatsApp ou e-mail</label><input id="identificador" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="(11) 99999-9999" /></div>
+            <div class="campo"><label for="identificador">WhatsApp, e-mail ou usuário da loja</label><input id="identificador" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="(11) 99999-9999 ou seu usuário" /></div>
             <div class="campo"><label for="senhaEntrar">Senha</label><input id="senhaEntrar" type="password" autocomplete="current-password" /></div>
             <p id="erroEntrar" class="erro" hidden></p>
             <button type="submit" class="botao largo">Entrar</button>
         </form>
-        <p class="nota">Ainda não tem conta? Ela é criada quando você finaliza a primeira compra. Esqueceu a senha? Fale com a loja pelo WhatsApp.</p>
+        <p class="nota">Clientes: a conta é criada quando você finaliza a primeira compra. Esqueceu a senha? Fale com a loja pelo WhatsApp.<br>Equipe da loja: use o mesmo usuário e senha do sistema.</p>
     </div>`;
     $("identificador").focus();
     $("formEntrar").addEventListener("submit", async (e) => {
