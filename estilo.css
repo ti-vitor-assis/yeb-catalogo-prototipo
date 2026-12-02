@@ -376,3 +376,8 @@ img { display: block; max-width: 100%; }
     .selo-prototipo { display: none; }
     .faixa-prototipo { display: inline; }
 }
+/* Com os dados reais da loja (API), sai o aviso de protótipo e entra o do WhatsApp */
+.faixa-aovivo { display: none; font-weight: 600; color: var(--roxo); }
+.ao-vivo .selo-prototipo, .ao-vivo .faixa-prototipo { display: none; }
+.ao-vivo .faixa-aovivo { display: inline; }
+.carregando { padding: 96px 20px; text-align: center; color: var(--cinza); }

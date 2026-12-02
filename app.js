@@ -1,9 +1,10 @@
 /**
- * Protótipo navegável do catálogo digital Y&B.
- * Usa uma cópia dos produtos reais (dados.js). Nada é gravado: a sacola fica no
- * navegador e o "pedido" só existe nesta tela, para ver o fluxo e a mensagem do WhatsApp.
+ * Catálogo digital Y&B.
+ * Os produtos chegam pelo carregar.js: da API do PDV Web (dados reais, estoque só como
+ * sinal) ou, sem API (GitHub Pages), da cópia fixa em dados.js. Nada é gravado: a sacola
+ * fica no navegador e o pedido segue pela mensagem do WhatsApp da loja.
  */
-(function () {
+window.iniciarCatalogo = function () {
 const PRODUTOS = window.PRODUTOS || [];
 const WHATSAPP_LOJA = "5511992087036";
 const $ = (id) => document.getElementById(id);
@@ -569,4 +570,4 @@ function rota() {
 window.addEventListener("hashchange", rota);
 atualizarContador();
 rota();
-})();
+};
