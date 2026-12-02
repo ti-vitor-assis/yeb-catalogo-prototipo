@@ -1,15 +1,11 @@
 /**
- * Catálogo digital Y&B.
- * Os produtos chegam pelo carregar.js: da API do PDV Web (dados reais, estoque só como
- * sinal) ou, sem API (GitHub Pages), da cópia fixa em dados.js. Nada é gravado: a sacola
- * fica no navegador e o pedido segue pela mensagem do WhatsApp da loja.
+ * Protótipo navegável do catálogo digital Y&B.
+ * Usa uma cópia dos produtos reais (dados.js). Nada é gravado: a sacola fica no
+ * navegador e o "pedido" só existe nesta tela, para ver o fluxo e a mensagem do WhatsApp.
  */
-window.iniciarCatalogo = function () {
+(function () {
 const PRODUTOS = window.PRODUTOS || [];
 const WHATSAPP_LOJA = "5511992087036";
-// Com os dados reais (API do PDV Web) o catálogo tem login e grava pedidos; sem API é o protótipo
-const AO_VIVO = document.documentElement.classList.contains("ao-vivo");
-let eu = { logado: false }; // só para a tela; quem decide é o servidor
 const $ = (id) => document.getElementById(id);
 const conteudo = $("conteudo");
 
@@ -418,12 +414,8 @@ function telaFinalizar() {
         <form id="formPedido" class="colunas" novalidate>
             <section>
                 <div class="etapa-form"><h2><span>01</span> Seus dados</h2>
-                    <div class="campo"><label for="nome">Nome</label><input id="nome" autocomplete="name" value="${esc(dados.nome || (eu.tipo === "cliente" ? eu.nome : ""))}" /></div>
-                    <div class="campo"><label for="whats">WhatsApp</label><input id="whats" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" value="${esc(eu.tipo === "cliente" ? mascaraWhats(eu.whatsapp.slice(2)) : dados.whats || "")}" ${eu.tipo === "cliente" ? "readonly" : ""} /></div>
-                    ${AO_VIVO ? `<div class="campo"><label for="email">E-mail (opcional, recebe a cópia do pedido)</label><input id="email" type="email" autocomplete="email" value="${esc(dados.email || (eu.tipo === "cliente" ? eu.email : ""))}" /></div>` : ""}
-                    ${AO_VIVO && !eu.logado ? `<div class="campo"><label for="senhaNova">Crie uma senha para acompanhar seus pedidos (opcional)</label><input id="senhaNova" type="password" autocomplete="new-password" placeholder="8 caracteres ou mais" /></div>
-                    <p class="nota">Já tem conta? <a href="#/entrar" data-entrar>Entrar</a></p>` : ""}
-                    <div class="isca" aria-hidden="true"><label for="site">Site</label><input id="site" tabindex="-1" autocomplete="off" /></div>
+                    <div class="campo"><label for="nome">Nome</label><input id="nome" autocomplete="name" value="${esc(dados.nome || "")}" /></div>
+                    <div class="campo"><label for="whats">WhatsApp</label><input id="whats" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" value="${esc(dados.whats || "")}" /></div>
                 </div>
                 <div class="etapa-form"><h2><span>02</span> Entrega</h2>
                     <div class="escolhas">${Object.entries(ENTREGAS).map(([id, [nome, ajuda]]) => `
@@ -450,7 +442,6 @@ function telaFinalizar() {
         const guardar = () => sessionStorage.setItem("yb.dados", JSON.stringify(Object.assign(dados, {
             nome: $("nome").value, whats: $("whats").value, endereco: $("endereco") ? $("endereco").value : dados.endereco,
             obs: $("obs").value, aceite: $("aceite").checked, entrega: estado.entrega, pagamento: estado.pagamento,
-            ...($("email") ? { email: $("email").value } : {}),
         })));
         $("whats").addEventListener("input", (e) => { e.target.value = mascaraWhats(e.target.value); });
         conteudo.querySelectorAll("input[name=entrega]").forEach((r) => r.addEventListener("change", () => { guardar(); estado.entrega = r.value; dados.entrega = r.value; desenhar(); }));
@@ -464,19 +455,9 @@ function telaFinalizar() {
             if ($("whats").value.replace(/\D/g, "").length < 10) return erro("Informe um WhatsApp com DDD.", "whats");
             if (estado.entrega === "aplicativo" && $("endereco").value.trim().length < 8) return erro("Informe o endereço para a entrega.", "endereco");
             if (!$("aceite").checked) return erro("Para continuar, marque a concordância.", "aceite");
-            const cliente = {
+            criarPedido(itens, {
                 nome: $("nome").value.trim(), whats: $("whats").value, entrega: estado.entrega, pagamento: estado.pagamento,
                 endereco: $("endereco") ? $("endereco").value.trim() : "", obs: $("obs").value.trim(),
-            };
-            if (!AO_VIVO) return criarPedido(itens, cliente);
-            const senha = $("senhaNova") ? $("senhaNova").value : "";
-            if (senha && senha.length < 8) return erro("A senha precisa ter 8 caracteres ou mais (ou deixe em branco).", "senhaNova");
-            const botao = e.target.querySelector("button[type=submit]");
-            botao.disabled = true;
-            enviarPedido(itens, cliente, { email: $("email") ? $("email").value.trim() : "", senha, site: $("site").value }, (texto, precisaEntrar) => {
-                botao.disabled = false;
-                erro(texto);
-                if (precisaEntrar) $("erroForm").insertAdjacentHTML("beforeend", ' <a href="#/entrar" data-entrar>Entrar</a>');
             });
         });
     }
@@ -506,7 +487,8 @@ function mensagemWhatsApp(p) {
     const quando = `${data.toLocaleDateString("pt-BR")} ${data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
     const app = p.cliente.entrega === "aplicativo";
     const linhas = [
-        ...(AO_VIVO ? [] : ["⚠️ TESTE DO PROTÓTIPO DO CATÁLOGO (não é um pedido de verdade)", ""]),
+        "⚠️ TESTE DO PROTÓTIPO DO CATÁLOGO (não é um pedido de verdade)",
+        "",
         "Olá, Y&B Moda Kids! 👋",
         "Fiz um pedido pelo catálogo digital.",
         "",
@@ -515,7 +497,7 @@ function mensagemWhatsApp(p) {
         "",
         ...p.itens.flatMap((i, k) => [
             `${k + 1}) ${i.nome}`,
-            `   ${[i.sku ? `SKU ${i.sku}` : "", i.tamanho, i.cor].filter(Boolean).join(" · ")}`,
+            `   SKU ${i.sku} · ${[i.tamanho, i.cor].filter(Boolean).join(" · ")}`,
             `   ${i.quantidade} × ${moeda(i.preco)} = ${moeda(i.quantidade * i.preco)}`,
         ]),
         "",
@@ -541,7 +523,6 @@ function telaPedido() {
         <a class="botao largo" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP_LOJA}?text=${encodeURIComponent(texto)}" style="background:#1F8F4E;border-color:#1F8F4E">
             <span style="display:inline-flex;width:18px;height:18px">${iconeWhats.replace("<svg", '<svg style="fill:#fff;width:18px;height:18px"')}</span> Enviar no WhatsApp
         </a>
-        ${p.codigoAcesso ? `<a class="botao botao-claro largo" href="#/pedido/${esc(p.numero)}/${esc(p.codigoAcesso)}">Acompanhar o pedido</a>` : ""}
         <p class="sobretitulo" style="text-align:left;margin-top:30px">Mensagem que vai para a loja</p>
         <div class="mensagem">${esc(texto)}</div>
         <a class="botao botao-claro largo" href="#/">Voltar ao início</a>
@@ -551,233 +532,6 @@ function telaPedido() {
 function telaNaoEncontrada() {
     conteudo.innerHTML = `<div class="vazio"><h2>Página não encontrada</h2><a class="link-seta" href="#/">Voltar ao início</a></div>`;
 }
-
-// ---------- Conta, login e pedidos gravados (só com a API da loja) ----------
-// Tudo aqui só MOSTRA. Quem a pessoa é, preço, estoque, total e quem vê cada pedido
-// são decididos pelo servidor (/api/catalogo); mexer neste arquivo não muda nada disso.
-async function apiCatalogo(metodo, caminho, corpo) {
-    const r = await fetch(`api/catalogo${caminho}`, {
-        method: metodo,
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-YB": "1" },
-        // POST sem dados manda {} (o servidor recusa JSON vazio)
-        body: corpo ? JSON.stringify(corpo) : metodo === "GET" ? undefined : "{}",
-    });
-    const dados = await r.json().catch(() => ({}));
-    if (!r.ok) {
-        const erro = new Error(dados.erro || "Não foi possível concluir. Tente de novo.");
-        erro.status = r.status;
-        erro.dados = dados;
-        throw erro;
-    }
-    return dados;
-}
-
-function atualizarCabecalho() {
-    const conta = $("btnConta");
-    conta.hidden = !AO_VIVO;
-    conta.setAttribute("aria-label", eu.logado ? `Minha conta (${eu.nome})` : "Entrar");
-    conta.classList.toggle("logado", !!eu.logado);
-    $("btnAdmin").hidden = !(eu.logado && eu.areaAdministrativa);
-}
-
-// Botão da equipe: o servidor confere a sessão e devolve o endereço do PDV com um código de uso único
-async function irParaAreaAdministrativa() {
-    try {
-        const { ir } = await apiCatalogo("POST", "/area-administrativa");
-        location.href = ir;
-    } catch (erro) {
-        if (erro.status === 401) { eu = { logado: false }; atualizarCabecalho(); abrirEntrar(); return; }
-        alert(erro.message);
-    }
-}
-
-// ---------- Entrar: janelinha junto ao botão da conta (a pessoa continua na mesma tela) ----------
-function abrirEntrar() {
-    if (eu.logado) { location.hash = "#/conta"; return; }
-    $("popEntrar").hidden = false;
-    $("erroEntrar").hidden = true;
-    $("btnConta").setAttribute("aria-expanded", "true");
-    $("identificador").focus();
-}
-function fecharEntrar() {
-    if ($("popEntrar").hidden) return;
-    $("popEntrar").hidden = true;
-    $("btnConta").setAttribute("aria-expanded", "false");
-}
-$("btnConta").addEventListener("click", () => {
-    if (eu.logado) location.hash = "#/conta";
-    else if ($("popEntrar").hidden) abrirEntrar();
-    else fecharEntrar();
-});
-// Fecha ao tocar fora ou com Esc
-document.addEventListener("click", (e) => {
-    if (!e.target.closest("#popEntrar, #btnConta, [data-entrar]")) fecharEntrar();
-});
-document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !$("popEntrar").hidden) { fecharEntrar(); $("btnConta").focus(); }
-});
-// Links "Entrar" no meio das telas (finalizar, pedido) abrem a mesma janelinha
-document.addEventListener("click", (e) => {
-    if (!e.target.closest("[data-entrar]")) return;
-    e.preventDefault();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    abrirEntrar();
-});
-$("formEntrar").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const botao = e.target.querySelector("button[type=submit]");
-    botao.disabled = true;
-    $("erroEntrar").hidden = true;
-    try {
-        eu = await apiCatalogo("POST", "/entrar", { identificador: $("identificador").value, senha: $("senhaEntrar").value });
-        $("senhaEntrar").value = "";
-        fecharEntrar();
-        atualizarCabecalho();
-        // Continua onde estava, já com os dados da conta (ex.: o finalizar vem preenchido)
-        if (location.hash === "#/entrar") location.hash = "#/";
-        else rota();
-    } catch (erro) {
-        $("erroEntrar").textContent = erro.message;
-        $("erroEntrar").hidden = false;
-        $("senhaEntrar").select();
-    } finally {
-        botao.disabled = false;
-    }
-});
-
-async function telaConta() {
-    if (!eu.logado) { location.hash = "#/"; abrirEntrar(); return; }
-    if (eu.tipo === "equipe") {
-        conteudo.innerHTML = `<div class="pagina pagina-estreita"><span class="sobretitulo">Equipe da loja</span><h1 class="pagina-titulo">Olá, ${esc(eu.nome)}</h1>
-            <p>Você está navegando na loja com o seu usuário da equipe.</p>
-            <div class="acoes"><button type="button" class="botao largo" data-admin>Área administrativa</button>
-            <button type="button" class="botao botao-claro largo" data-sair>Sair</button></div></div>`;
-        ligarSair();
-        conteudo.querySelector("[data-admin]").addEventListener("click", irParaAreaAdministrativa);
-        return;
-    }
-    conteudo.innerHTML = `<div class="pagina"><span class="sobretitulo">Sua conta</span><h1 class="pagina-titulo">Olá, ${esc(eu.nome.split(" ")[0])}</h1>
-        ${eu.senhaProvisoria ? `<p class="nota destaque">Você entrou com uma senha provisória da loja. Crie uma senha sua abaixo.</p>` : ""}
-        <div class="colunas">
-            <section><h2 class="secao-conta">Meus pedidos</h2><div id="meusPedidos"><p class="nota">Carregando…</p></div></section>
-            <aside class="resumo">
-                <h2>Seus dados</h2>
-                <form id="formConta" novalidate>
-                    <div class="campo"><label for="contaNome">Nome</label><input id="contaNome" autocomplete="name" value="${esc(eu.nome)}" /></div>
-                    <div class="campo"><label>WhatsApp</label><input value="${esc(mascaraWhats(eu.whatsapp.slice(2)))}" disabled /></div>
-                    <div class="campo"><label for="contaEmail">E-mail (opcional, recebe a cópia dos pedidos)</label><input id="contaEmail" type="email" autocomplete="email" value="${esc(eu.email)}" /></div>
-                    <div class="campo"><label for="contaSenhaNova">Senha nova (opcional)</label><input id="contaSenhaNova" type="password" autocomplete="new-password" placeholder="8 caracteres ou mais" /></div>
-                    <div class="campo"><label for="contaSenhaAtual">Senha atual, para confirmar</label><input id="contaSenhaAtual" type="password" autocomplete="current-password" /></div>
-                    <p id="erroConta" class="erro" hidden></p>
-                    <button type="submit" class="botao largo">Salvar</button>
-                </form>
-                <div class="acoes"><button type="button" class="botao botao-claro largo" data-sair>Sair</button>
-                <button type="button" class="link-seta" data-excluir>Excluir minha conta</button></div>
-            </aside>
-        </div></div>`;
-    ligarSair();
-    $("formConta").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        $("erroConta").hidden = true;
-        try {
-            eu = await apiCatalogo("PATCH", "/eu", {
-                nome: $("contaNome").value, email: $("contaEmail").value,
-                ...($("contaSenhaNova").value ? { senhaNova: $("contaSenhaNova").value } : {}),
-                senhaAtual: $("contaSenhaAtual").value,
-            });
-            atualizarCabecalho();
-            telaConta();
-        } catch (erro) {
-            $("erroConta").textContent = erro.message;
-            $("erroConta").hidden = false;
-        }
-    });
-    conteudo.querySelector("[data-excluir]").addEventListener("click", async () => {
-        const senha = prompt("Para excluir a sua conta, digite a sua senha. Os pedidos já feitos continuam com a loja.");
-        if (!senha) return;
-        try {
-            await apiCatalogo("DELETE", "/eu", { senha });
-            eu = { logado: false };
-            atualizarCabecalho();
-            location.hash = "#/";
-        } catch (erro) { alert(erro.message); }
-    });
-    try {
-        const { pedidos } = await apiCatalogo("GET", "/pedidos");
-        $("meusPedidos").innerHTML = pedidos.length ? `<ul class="lista-pedidos">${pedidos.map((p) => `<li><a href="#/pedido/${esc(p.numero)}/${esc(p.codigoAcesso)}">
-            <b>${esc(p.numero)}</b><span>${esc(new Date(p.criadoEm).toLocaleDateString("pt-BR"))} · ${p.itens.reduce((s, i) => s + i.quantidade, 0)} peça(s)</span>
-            <span class="situacao ${esc(p.situacao)}">${esc(p.situacaoNome)}</span><span>${moeda(p.total)}</span></a></li>`).join("")}</ul>`
-            : `<p class="nota">Você ainda não fez pedidos com esta conta.</p><a class="botao botao-claro" href="#/c/todos">Ver a coleção</a>`;
-    } catch (erro) {
-        $("meusPedidos").innerHTML = `<p class="erro">${esc(erro.message)}</p>`;
-    }
-}
-
-function ligarSair() {
-    conteudo.querySelectorAll("[data-sair]").forEach((b) => b.addEventListener("click", async () => {
-        try { await apiCatalogo("POST", "/sair"); } catch { /* já saiu */ }
-        eu = { logado: false };
-        $("identificador").value = ""; // aparelho compartilhado: não deixa o login à vista
-        atualizarCabecalho();
-        location.hash = "#/";
-    }));
-}
-
-// Pedido gravado no servidor: preço, total e número vêm da resposta, não da sacola
-async function enviarPedido(itens, cliente, extras, mostrarErro) {
-    try {
-        const resposta = await apiCatalogo("POST", "/pedidos", {
-            itens: itens.map((i) => ({ variacao: i.variacao.id, quantidade: i.quantidade })),
-            cliente: { nome: cliente.nome, whatsapp: cliente.whats, email: extras.email },
-            entrega: { tipo: cliente.entrega, endereco: cliente.endereco },
-            pagamento: { forma: cliente.pagamento },
-            observacao: cliente.obs,
-            aceite: true,
-            ...(extras.senha ? { senha: extras.senha } : {}),
-            site: extras.site,
-        });
-        sessionStorage.setItem("yb.pedido", JSON.stringify({
-            numero: resposta.numero,
-            codigoAcesso: resposta.codigoAcesso,
-            criadoEm: resposta.criadoEm,
-            cliente,
-            itens: resposta.itens.map((i) => ({ nome: i.nome, tamanho: i.tamanho, cor: i.cor, quantidade: i.quantidade, preco: i.precoUnitario })),
-            total: resposta.total,
-        }));
-        sacola.gravar([]);
-        if (resposta.contaCriada) {
-            try { eu = await apiCatalogo("GET", "/eu"); } catch { /* segue sem atualizar o topo */ }
-            atualizarCabecalho();
-        }
-        location.hash = "#/pedido";
-    } catch (erro) {
-        mostrarErro(erro.message, erro.dados && erro.dados.precisaEntrar);
-    }
-}
-
-const PASSOS = [["recebido", "Recebido"], ["em_separacao", "Separando"], ["separado", "Pronto"], ["concluido", "Concluído"]];
-
-async function telaPedidoGravado(numero, codigo) {
-    conteudo.innerHTML = `<p class="carregando">Carregando o pedido…</p>`;
-    try {
-        const p = await apiCatalogo("GET", `/pedidos/${encodeURIComponent(numero)}?c=${encodeURIComponent(codigo)}`);
-        const indice = PASSOS.findIndex(([s]) => s === p.situacao);
-        conteudo.innerHTML = `<section class="confirmacao">
-            <span class="sobretitulo">Acompanhe o seu pedido</span>
-            <h1>${esc(p.situacaoNome)}</h1>
-            <div class="numero">Nº ${esc(p.numero)}</div>
-            ${p.situacao === "cancelado" ? `<p>Este pedido foi cancelado. Em caso de dúvida, fale com a loja.</p>`
-                : `<div class="passos">${PASSOS.map(([, nome], i) => `<span class="${i <= indice ? "feito" : ""}">${nome}</span>`).join("")}</div>`}
-            <div class="mensagem">${p.itens.map((i) => `${i.quantidade}× ${esc(i.nome)} ${esc([i.tamanho, i.cor].filter(Boolean).join(" · "))}: ${moeda(i.subtotal)}`).join("<br>")}<br><b>Total: ${moeda(p.total)}</b></div>
-            <a class="botao botao-whats largo" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP_LOJA}?text=${encodeURIComponent(`Olá! Sobre o meu pedido ${p.numero}.`)}">${iconeWhats} Falar com a loja</a>
-            <a class="botao botao-claro largo" href="${eu.logado ? "#/conta" : "#/"}">${eu.logado ? "Meus pedidos" : "Voltar ao início"}</a>
-        </section>`;
-    } catch (erro) {
-        conteudo.innerHTML = `<div class="vazio"><h2>Pedido não encontrado</h2><p>Confira o link ou entre na sua conta.</p><a class="link-seta" href="#/entrar" data-entrar>Entrar</a></div>`;
-    }
-}
-
 
 // ---------- Gavetas, menu e busca ----------
 function abrirGaveta(id) { $(id).hidden = false; document.body.style.overflow = "hidden"; }
@@ -809,18 +563,10 @@ function rota() {
     else if (h === "/sacola") telaSacola();
     else if (h === "/finalizar") telaFinalizar();
     else if (h === "/pedido") telaPedido();
-    else if (AO_VIVO && h === "/entrar") { telaInicio(); abrirEntrar(); }
-    else if (AO_VIVO && h === "/conta") telaConta();
-    else if (AO_VIVO && /^\/pedido\/C-\d+\/[\w-]+$/.test(h)) { const [, , numero, codigo] = h.split("/"); telaPedidoGravado(numero, codigo); }
     else telaNaoEncontrada();
     window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", rota);
 atualizarContador();
-$("btnAdmin").addEventListener("click", irParaAreaAdministrativa);
-if (AO_VIVO) {
-    apiCatalogo("GET", "/eu").then((r) => { eu = r; }).catch(() => {}).finally(() => { atualizarCabecalho(); rota(); });
-} else {
-    rota();
-}
-};
+rota();
+})();
